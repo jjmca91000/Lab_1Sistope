@@ -1,203 +1,28 @@
-LABORATORIO 1 - SISTEMAS OPERATIVOS
-==================================
+# Laboratorio 2 — Pipeline de detección de círculos
 
-Repositorio oficial del Laboratorio 1 de Sistemas Operativos.
+Este repositorio conserva `lab1.c` y `funciones.c/.h` como referencia de la solución del Laboratorio 1. La implementación activa es el Laboratorio 2: un pipeline de procesos independientes compilado por el `Makefile`.
 
-Este proyecto fue desarrollado en lenguaje C utilizando GCC y Makefile.
+## Compilación y ejecución
 
-REQUISITOS
-
-Antes de comenzar, debe tener instalado:
-
-- Git
-- GCC
-- Make
-
-INSTALACION EN UBUNTU / LINUX MINT
-----------------------------------
-
-Abrir una terminal y ejecutar:
-
-sudo apt update
-sudo apt install build-essential git
-
-TUTORIAL DE CLONACION DEL REPOSITORIO
-
-1. Abrir una terminal
-
-Puede utilizar:
-- Terminal de Linux
-- WSL
-- Git Bash
-- Terminal integrada de VSCode
-
---------------------------------------------------
-
-2. Ir a la carpeta donde desea guardar el proyecto
-
-Ejemplo:
-
-cd ~/projects
-
-Si la carpeta no existe:
-
-mkdir ~/projects
-cd ~/projects
-
---------------------------------------------------
-
-3. Clonar el repositorio
-
-Ejecutar el siguiente comando:
-
-git clone https://github.com/Decc0109/Lab_1Sistope.git
-
-Esto descargará todos los archivos del proyecto.
-
---------------------------------------------------
-
-4. Entrar a la carpeta del proyecto
-
-Ejecutar:
-
-cd Lab_1Sistope
-
---------------------------------------------------
-
-COMPILACION DEL PROGRAMA
-------------------------
-
-Para compilar el laboratorio se utiliza el archivo Makefile incluido en el proyecto.
-
-Ejecutar:
-
+```bash
 make
+./lab2 -i entrada.bin -r 60 -t 70 -v 7 -o reporte.csv
+```
 
-Si la compilacion fue correcta, se generara el ejecutable:
+Flags: `-i` (entrada), `-r` (radio positivo) y `-t` (umbral no negativo) son obligatorias. `-v` es impar y mayor o igual a 1 (default `7`); `-o` tiene default `reporte.csv`; `-d` no recibe argumento y activa el nodo `aDeRuido`, que crea `preprocesada.bin` y `ruido.bin`.
 
-./lab1
+Las restricciones de formato numérico aplican sólo a `-r`, `-t` y `-v`; las rutas pueden incluir espacios o signos válidos. Se exporta un centro sólo si conserva NMS, tiene votos mayores que cero y cumple `votos >= umbral`; así `-t 0` no exporta celdas vacías.
 
-Para limpiar los archivos generados por la compilacion:
+## Pipeline
 
-make clean
+`lab2 → cargaDatos → preprocesamiento → tHough → resultados`; con `-d`, `preprocesamiento` además crea `aDeRuido`. Cada enlace usa `pipe`, `fork`, `dup2` y `execv`. La primera pipe transmite `uint32_t` de longitud de ruta seguido por sus bytes; las demás transmiten dimensiones, cantidad y datos binarios con I/O completo.
 
---------------------------------------------------
+La Transformada de Hough usa 720 direcciones únicas, `k=0..719` y `theta=2πk/720`. El enunciado muestra tanto 0 como 2π, que son la misma dirección; se evita por ello duplicar un voto. NMS conserva empates y anula una celda sólo cuando existe un vecino estrictamente mayor.
 
-EJECUCION DEL PROGRAMA
-----------------------
+## Formatos y verificación
 
-El programa recibe los parametros mediante flags por consola.
+Los `.bin` contienen ancho y alto de 4 bytes, seguidos por `ancho × alto` bytes 0/1. El CSV contiene exactamente `X,Y` y luego coordenadas `x,y`.
 
-Formato general:
+No se modificaron los scripts de `Herramientas_De_Apoyo/`. Use `Visualizer.py` para convertir binarios a PNG y `VerificacionVisual.py` para superponer el CSV sobre una imagen. La carpeta `ejemplos/` contiene ejecuciones reales verificadas con radios y umbrales distintos; su README documenta los comandos, resultados y revisión realizada.
 
-./lab1 -i archivo_entrada.bin -r radio -t umbral -o archivo_salida.csv
-
-Donde:
-
-- -i: Ruta del archivo de imagen binaria de entrada.
-- -r: Radio de los circulos que se desean detectar.
-- -t: Umbral minimo de votos para considerar un centro como valido.
-- -o: Nombre del archivo CSV donde se guardaran los centros detectados.
-- -d: Flag opcional para generar archivos de depuracion.
-
-Ejemplo:
-
-./lab1 -i imagen_ruido.bin -r 60 -t 70 -o reporte.csv
-
---------------------------------------------------
-
-EJEMPLOS DE EJECUCION
----------------------
-
-Ejemplo 1: deteccion con radio 60 y umbral 70
-
-./lab1 -i imagen_ruido.bin -r 60 -t 70 -o reporte.csv
-
-Ejemplo 2: deteccion con radio 40 y umbral 50
-
-./lab1 -i imagen_ruido.bin -r 40 -t 50 -o salida.csv
-
-Ejemplo 3: deteccion con radio 80 y umbral 90
-
-./lab1 -i imagen_ruido.bin -r 80 -t 90 -o salida_radio80.csv
-
---------------------------------------------------
-
-MODO DEBUG
-----------
-
-Si se agrega la flag -d, el programa genera archivos binarios adicionales para revisar las etapas intermedias del procesamiento.
-
-Ejemplo:
-
-./lab1 -i imagen_ruido.bin -r 60 -t 70 -o reporte.csv -d
-
-Archivos generados:
-
-- preprocesada.bin: Imagen despues de aplicar erosion y dilatacion.
-- ruido.bin: Imagen con el ruido eliminado durante el preprocesamiento.
-
---------------------------------------------------
-
-ARCHIVO DE SALIDA
------------------
-
-El archivo de salida se guarda en formato CSV.
-
-La primera linea contiene la cabecera:
-
-X,Y
-
-Luego se escriben las coordenadas de los centros detectados.
-
-Ejemplo:
-
-X,Y
-752,241
-675,188
-662,270
-
---------------------------------------------------
-
-FORMATO DEL ARCHIVO BINARIO
----------------------------
-
-El archivo de entrada debe tener el siguiente formato:
-
-1. Ancho de la imagen como int de 4 bytes.
-2. Alto de la imagen como int de 4 bytes.
-3. Pixeles de la imagen, donde cada pixel es un byte con valor 0 o 1.
-
-El total de pixeles debe ser:
-
-ancho * alto
-
---------------------------------------------------
-
-ESTRUCTURA DEL PROYECTO
------------------------
-
-Archivos principales:
-
-- lab1.c: Contiene la funcion main y el flujo general del programa.
-- funciones.c: Contiene la implementacion de las funciones utilizadas.
-- funciones.h: Contiene las cabeceras de las funciones.
-- Makefile: Archivo utilizado para compilar el programa.
-- README.md: Documento con instrucciones de instalacion, compilacion y ejecucion.
-- reporte.csv: Archivo de ejemplo con centros detectados.
-
---------------------------------------------------
-
-DESCRIPCION GENERAL DEL PROCESO
--------------------------------
-
-El programa realiza las siguientes etapas:
-
-1. Carga la imagen binaria desde el archivo indicado con -i.
-2. Aplica erosion para eliminar ruido.
-3. Aplica dilatacion para recuperar la forma despues de la erosion.
-4. Calcula la imagen de ruido eliminado.
-5. Aplica la Transformada de Hough para detectar centros de circulos con el radio indicado.
-6. Guarda en un archivo CSV los centros que superan el umbral indicado.
-
---------------------------------------------------
+Para entrega, compile desde un directorio limpio, verifique los ejecutables y empaquete la carpeta como `RUTESTUDIANTE1_RUTESTUDIANTE2.zip`, excluyendo objetos y binarios generados.

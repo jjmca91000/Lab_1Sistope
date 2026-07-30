@@ -1,6 +1,15 @@
 /.venv
 /.vscode
 *.bin
+!ejemplos/*.bin
 *.py
 *.png
 *.jpg
+*.o
+*.d
+/lab2
+/cargaDatos
+/preprocesamiento
+/aDeRuido
+/tHough
+/resultados
