@@ -1,24 +1,29 @@
-CC := gcc
-CFLAGS := -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wformat=2 -MMD -MP
-LDLIBS := -lm
-TARGETS := lab2 cargaDatos preprocesamiento aDeRuido tHough resultados
-COMMON_OBJ := comunicacion.o
-
 .PHONY: all clean
 
-all: $(TARGETS)
+all: lab2 cargaDatos preprocesamiento aDeRuido tHough resultados
 
-lab2: lab2.o $(COMMON_OBJ)
-cargaDatos: cargaDatos.o fcargaDatos.o $(COMMON_OBJ)
-preprocesamiento: preprocesamiento.o fpreprocesamiento.o $(COMMON_OBJ)
-aDeRuido: aDeRuido.o faDeRuido.o $(COMMON_OBJ)
-tHough: tHough.o ftHough.o $(COMMON_OBJ)
-resultados: resultados.o fresultados.o $(COMMON_OBJ)
+lab2: lab2.o comunicacion.o
+	gcc $^ -o $@ -lm
 
-$(TARGETS):
-	$(CC) $^ -o $@ $(LDLIBS)
+cargaDatos: cargaDatos.o fcargaDatos.o comunicacion.o
+	gcc $^ -o $@ -lm
+
+preprocesamiento: preprocesamiento.o fpreprocesamiento.o comunicacion.o
+	gcc $^ -o $@ -lm
+
+aDeRuido: aDeRuido.o faDeRuido.o comunicacion.o
+	gcc $^ -o $@ -lm
+
+tHough: tHough.o ftHough.o comunicacion.o
+	gcc $^ -o $@ -lm
+
+resultados: resultados.o fresultados.o comunicacion.o
+	gcc $^ -o $@ -lm
+
+%.o: %.c
+	gcc -std=c17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wformat=2 -MMD -MP -c $< -o $@
 
 clean:
-	rm -f $(TARGETS) *.o *.d
+	rm -f lab2 cargaDatos preprocesamiento aDeRuido tHough resultados *.o *.d
 
 -include *.d

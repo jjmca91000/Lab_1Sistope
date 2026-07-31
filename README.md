@@ -1,28 +1,99 @@
 # Laboratorio 2 — Pipeline de detección de círculos
 
-Este repositorio conserva `lab1.c` y `funciones.c/.h` como referencia de la solución del Laboratorio 1. La implementación activa es el Laboratorio 2: un pipeline de procesos independientes compilado por el `Makefile`.
+Implementación en C de detección de círculos mediante apertura morfológica, Transformada de Hough y supresión de no máximos. El programa se ejecuta en Linux como un pipeline de procesos comunicados por pipes.
 
-## Compilación y ejecución
+## Compilación
 
 ```bash
 make
-./lab2 -i entrada.bin -r 60 -t 70 -v 7 -o reporte.csv
 ```
 
-Flags: `-i` (entrada), `-r` (radio positivo) y `-t` (umbral no negativo) son obligatorias. `-v` es impar y mayor o igual a 1 (default `7`); `-o` tiene default `reporte.csv`; `-d` no recibe argumento y activa el nodo `aDeRuido`, que crea `preprocesada.bin` y `ruido.bin`.
+El comando genera los ejecutables `lab2`, `cargaDatos`, `preprocesamiento`, `aDeRuido`, `tHough` y `resultados`.
 
-Las restricciones de formato numérico aplican sólo a `-r`, `-t` y `-v`; las rutas pueden incluir espacios o signos válidos. Se exporta un centro sólo si conserva NMS, tiene votos mayores que cero y cumple `votos >= umbral`; así `-t 0` no exporta celdas vacías.
+Para eliminar los archivos de compilación:
+
+```bash
+make clean
+```
+
+## Ejecución
+
+```bash
+./lab2 -i entrada.bin -r 60 -t 70 [-v 7] [-o reporte.csv] [-d]
+```
+
+| Flag | Descripción |
+|---|---|
+| `-i ruta` | Archivo binario de entrada. Obligatoria. |
+| `-r radio` | Radio entero positivo de los círculos buscados. Obligatoria. |
+| `-t umbral` | Umbral entero no negativo de votos. Obligatoria. |
+| `-v vecindad` | Tamaño impar y mayor o igual a 1 para NMS. Default: `7`. |
+| `-o ruta` | Archivo CSV de salida. Default: `reporte.csv`. |
+| `-d` | No recibe argumento. Genera `preprocesada.bin` y `ruido.bin`. |
+
+Los valores numéricos rechazan signos, espacios, decimales, texto extra y desbordamientos. Las rutas pueden contener espacios y otros caracteres válidos del sistema de archivos.
+
+Ejemplo real incluido en el repositorio:
+
+```bash
+./lab2 -i ejemplos/circulos_r30.bin -r 30 -t 300 -v 7
+```
+
+Esta ejecución genera el `reporte.csv` de la raíz:
+
+```csv
+X,Y
+146,105
+109,142
+```
 
 ## Pipeline
 
-`lab2 → cargaDatos → preprocesamiento → tHough → resultados`; con `-d`, `preprocesamiento` además crea `aDeRuido`. Cada enlace usa `pipe`, `fork`, `dup2` y `execv`. La primera pipe transmite `uint32_t` de longitud de ruta seguido por sus bytes; las demás transmiten dimensiones, cantidad y datos binarios con I/O completo.
+```text
+lab2 → cargaDatos → preprocesamiento → tHough → resultados
+                              └────→ aDeRuido  (sólo con -d)
+```
 
-La Transformada de Hough usa 720 direcciones únicas, `k=0..719` y `theta=2πk/720`. El enunciado muestra tanto 0 como 2π, que son la misma dirección; se evita por ello duplicar un voto. NMS conserva empates y anula una celda sólo cuando existe un vecino estrictamente mayor.
+Cada nodo crea su sucesor con `fork()` y `execv()`, comunica datos por `pipe()` y redirige la entrada mediante `dup2()`.
 
-## Formatos y verificación
+- `lab2` valida las flags con `getopt()` y transmite la ruta inicial.
+- `cargaDatos` valida y carga el binario.
+- `preprocesamiento` aplica erosión y dilatación usando el elemento cruz 3×3.
+- `tHough` acumula votos para el radio solicitado.
+- `resultados` ejecuta NMS y crea el CSV.
+- `aDeRuido`, activado sólo por `-d`, calcula el ruido eliminado y exporta los binarios de debug.
 
-Los `.bin` contienen ancho y alto de 4 bytes, seguidos por `ancho × alto` bytes 0/1. El CSV contiene exactamente `X,Y` y luego coordenadas `x,y`.
+Las lecturas y escrituras de pipes usan funciones que completan transferencias parciales. Los mensajes de error van a `stderr` y los errores de los hijos se propagan mediante `waitpid()`.
 
-No se modificaron los scripts de `Herramientas_De_Apoyo/`. Use `Visualizer.py` para convertir binarios a PNG y `VerificacionVisual.py` para superponer el CSV sobre una imagen. La carpeta `ejemplos/` contiene ejecuciones reales verificadas con radios y umbrales distintos; su README documenta los comandos, resultados y revisión realizada.
+## Formatos y decisiones técnicas
 
-Para entrega, compile desde un directorio limpio, verifique los ejecutables y empaquete la carpeta como `RUTESTUDIANTE1_RUTESTUDIANTE2.zip`, excluyendo objetos y binarios generados.
+El archivo de entrada y los archivos debug usan este formato compatible con las herramientas entregadas:
+
+1. Ancho: entero de 4 bytes.
+2. Alto: entero de 4 bytes.
+3. Datos: exactamente `ancho × alto` bytes, cada uno con valor `0` o `1`.
+
+El programa valida cabecera, dimensiones positivas, cantidad exacta de píxeles, datos binarios y ausencia de bytes adicionales.
+
+El CSV tiene exactamente la cabecera `X,Y` y una coordenada `x,y` por línea. Una posición se exporta cuando conserva NMS, tiene más de cero votos y satisface `votos >= umbral`; por esto `-t 0` no informa celdas sin votos.
+
+Hough usa 720 direcciones únicas: `k = 0..719`, con `theta = 2πk/720`. El enunciado muestra tanto `0` como `2π`; como representan la misma dirección, no se duplica ese voto. NMS conserva máximos empatados y pone una celda en cero sólo si existe un vecino estrictamente mayor.
+
+## Herramientas y ejemplos
+
+La carpeta `Herramientas_De_Apoyo/` se conserva sin modificaciones:
+
+- `Visualizer.py`: convierte un `.bin` en PNG.
+- `GenerarDatos.py`: crea imágenes binarias de prueba.
+- `VerificacionVisual.py`: superpone centros del CSV en una imagen.
+
+`ejemplos/README.md` describe dos ejecuciones reales y verificadas, con radios, umbrales y vecindades distintos. Las entradas y los CSV asociados están incluidos en esa carpeta.
+
+## Checklist de entrega
+
+1. En un directorio limpio, ejecutar `make clean` y luego `make`.
+2. Ejecutar un ejemplo con y sin `-d`; verificar `reporte.csv`, `preprocesada.bin` y `ruido.bin` con las herramientas oficiales.
+3. Confirmar que el ZIP contiene fuentes, headers, Makefile, README, `Herramientas_De_Apoyo/`, `ejemplos/` y el `reporte.csv` de ejemplo.
+4. Excluir ejecutables, objetos, dependencias y archivos temporales.
+5. Nombrar carpeta y ZIP como `RUTESTUDIANTE1_RUTESTUDIANTE2` y `RUTESTUDIANTE1_RUTESTUDIANTE2.zip`.
+6. Descomprimir el ZIP en un directorio limpio, compilar y ejecutar `./lab2` antes de subirlo. Sólo un integrante debe realizar la entrega.
